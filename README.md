@@ -41,8 +41,9 @@ the artifact's author to change their code.**
 
 Every manifest is a JSON (or YAML) object satisfying a uniform
 envelope. A worked example, taken from the case that motivated this
-spec — `modulr::reset()`, an R function whose blast radius is not
-expressible in standard R help:
+spec — [`modulr`](https://github.com/aclemen1/modulr)'s `reset()`,
+an R function whose blast radius is not expressible in standard R
+help:
 
 ```json
 {
@@ -65,11 +66,12 @@ expressible in standard R help:
   "reversible_by": "stash/unstash",
   "lifecycle": "stable",
   "provenance": {
-    "source": "human-verified",
-    "confidence": 1.0,
-    "verified_by": "alain.clement",
-    "verified_at": "2026-05-04T12:00:00Z",
-    "verified_against": "cran:modulr@0.4.1"
+    "default":       { "source": "rd",             "verified_against": "cran:modulr@0.4.1" },
+    "safety":        { "source": "human-verified", "verified_by": "alain.clement", "verified_at": "2026-05-04T12:00:00Z", "confidence": 1.0 },
+    "side_effects":  { "source": "flowr-static",   "verified_at": "2026-05-04T12:00:00Z", "confidence": 0.95 },
+    "pair_with":     { "source": "human-verified", "verified_by": "alain.clement", "verified_at": "2026-05-04T12:00:00Z" },
+    "reversible_by": { "source": "human-verified", "verified_by": "alain.clement", "verified_at": "2026-05-04T12:00:00Z" },
+    "examples":      { "source": "llm-draft",      "model": "claude-opus-4-7",      "confidence": 0.85 }
   }
 }
 ```
@@ -85,9 +87,13 @@ Five concerns are made explicit:
    open. Required for any artifact whose `safety` is not `pure`.
 4. **Examples** — runnable, real, with the safe wrapper if
    applicable; not naked destructive calls.
-5. **Provenance** — every field can be traced to a source: human
+5. **Provenance** — keyed by field name, with `default` as
+   fallback. Every field can be traced to a source: human
    verification, package-author manifest, LLM draft, or
-   deterministic inference. Agents can filter on this.
+   deterministic inference. The example above mixes Rd-extracted
+   prose (default), `flowR`-inferred mutations, human-verified
+   safety class, and an LLM-drafted example. Agents filter on
+   `source` to decide which fields they treat as authoritative.
 
 ## Six core invariants
 
@@ -259,6 +265,24 @@ The abstraction may shift as the first reference registries land.
 - [`flowr-analysis/flowr`](https://github.com/flowr-analysis/flowr)
   — dataflow analysis for R, candidate static-analysis backend for
   the deterministic stage of the bootstrapping pipeline.
+
+## Priority anchor
+
+The text of this spec is timestamp-anchored using
+[OpenTimestamps](https://opentimestamps.org). Each substantive
+revision gets its own proof under [`proofs/`](./proofs/), each
+referencing the README's content at a specific commit.
+
+| Proof              | Revision                              | SHA-256 of `README.md`                                              |
+|--------------------|---------------------------------------|---------------------------------------------------------------------|
+| `proofs/v0.1.ots`  | initial draft (commit `decdaa16`)     | `7987183da5d87f92f2ab10173db4e799cfecc9f791d1bb868fc20530e5228580`  |
+
+To verify a proof, retrieve the README at the relevant commit
+(`git show <commit>:README.md`) and run `ots verify` against the
+proof file. Editorial revisions (typo fixes, clarifications, link
+additions) are not separately anchored. Substantive design changes
+— new invariants, new contract fields, structural reorganization —
+are.
 
 ## License
 
