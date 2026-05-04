@@ -161,6 +161,35 @@ local override (CLI flag)
   > defaults (safety: unknown)
 ```
 
+## Resolver contract — drill-down
+
+A resolver is anything that, given an `artifact_id`, returns the
+corresponding manifest. The minimum contract is **one level**:
+identify an artifact, return its manifest. Nothing more is
+required to be spec-compliant.
+
+For larger registries — a single R package may export hundreds of
+functions, a single OpenAPI describes thousands of endpoints — a
+flat one-level resolver forces an agent to either know the exact
+`artifact_id` it wants in advance, or to enumerate every manifest
+to discover. Both are wasteful.
+
+A structured drill-down is therefore **encouraged but optional**.
+The [AI-native CLI spec](https://github.com/aclemen1/ai-native-cli)
+shows a working three-level shape, directly transposable:
+
+```text
+aimanifest schema cran:dplyr@1.1.4              # level 0: catalog (artifact_ids + summary + safety)
+aimanifest schema cran:dplyr@1.1.4 verbs        # level 1: category "verbs" (optional)
+aimanifest schema cran:dplyr@1.1.4 verbs mutate # level 2: full ArtifactSpec
+```
+
+When a catalog level is exposed, it SHOULD include `artifact_id`,
+`summary`, and `safety` per entry — agents can filter destructive
+artifacts before paying the token cost of fetching full specs.
+Categorisation (via Rd `\concept` tags, OpenAPI `tags`, CLI
+subcommand groups, etc.) is permitted but not required.
+
 ## How an agent uses a manifest
 
 ```text
@@ -273,9 +302,10 @@ The text of this spec is timestamp-anchored using
 revision gets its own proof under [`proofs/`](./proofs/), each
 referencing the README's content at a specific commit.
 
-| Proof              | Revision                              | SHA-256 of `README.md`                                              |
-|--------------------|---------------------------------------|---------------------------------------------------------------------|
-| `proofs/v0.1.ots`  | initial draft (commit `decdaa16`)     | `7987183da5d87f92f2ab10173db4e799cfecc9f791d1bb868fc20530e5228580`  |
+| Proof                | Revision                              | SHA-256 of `README.md`                                              |
+|----------------------|---------------------------------------|---------------------------------------------------------------------|
+| `proofs/v0.1.ots`    | initial draft (commit `decdaa16`)     | `7987183da5d87f92f2ab10173db4e799cfecc9f791d1bb868fc20530e5228580`  |
+| `proofs/v0.1.1.ots`  | drill-down resolver contract added    | self — see `ots info proofs/v0.1.1.ots`                              |
 
 To verify a proof, retrieve the README at the relevant commit
 (`git show <commit>:README.md`) and run `ots verify` against the
