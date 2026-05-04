@@ -255,6 +255,57 @@ LLM-generated fields are tagged `provenance.source: "llm-draft"`
 and require a human flip to `human-verified` before being treated
 as authoritative.
 
+## Reference implementation: `ainm-r-packages` (work in progress)
+
+`ainm-r-packages` is the planned reference resolver for the R
+ecosystem — a single CLI that, given an R package + version,
+returns the manifest for any of its exported functions.
+Resolution order mirrors the precedence rule above:
+
+1. **In-source** — read `inst/ai-native.yaml` if the installed
+   package ships one. Highest authority, no network.
+2. **Hub** — query [`r-manifests-hub`](#where-manifests-live) for
+   a curated manifest. The response carries
+   `provenance.source: "human-verified"` or `"llm-draft"`.
+3. **Inference** — when neither source has the artifact, fall
+   back to a local pipeline:
+   - parse the package's Rd files via `tools::Rd_db()`,
+   - run [`flowR`](https://github.com/flowr-analysis/flowr) static
+     analysis to detect mutations,
+   - propose missing fields (safety, side_effects, pair_with) via
+     LLM with structured rationale and confidence scores,
+   - present a diff for human validation before caching.
+
+The CLI itself is **AI-native**, recursively: it ships an
+embedded skill, exposes a 3-level `schema` drill-down for its
+own actions, returns the uniform `{ok, result | error}` envelope
+([see the AI-native CLI spec](https://github.com/aclemen1/ai-native-cli)).
+A manifest *for* `ainm-r-packages` (`kind: "cli.action"`) can
+therefore be published to a `cli-manifests-hub` — closing the
+loop, with the resolver describable by the format it resolves.
+
+Beyond resolution, the same CLI is expected to provide:
+
+- `ainm-r-packages audit <pkg>` — list functions whose manifest
+  is missing, inferred-only, or contradicts deterministic
+  findings.
+- `ainm-r-packages scaffold <pkg>` — bootstrap a draft manifest
+  for an unannotated package (output: `inst/ai-native.yaml`
+  template, ready for author review).
+- `ainm-r-packages verify <pkg>` — re-check a hub manifest
+  against the package source, used in CI on PR open.
+- `ainm-r-packages publish <pkg>` — submit a manifest PR to the
+  hub via `gh`.
+- `ainm-r-packages claim <pkg>` — author OIDC-signed claim of
+  maintainer status, granting auto-merge on subsequent PRs.
+- `ainm-r-packages diff <pkg> <v1> <v2>` — diff two manifests of
+  the same package across versions; useful for upgrade triage.
+
+Status, design notes, and adoption metrics will track at a
+separate repository when it lands. Other ecosystems
+(`ainm-npm`, `ainm-cli`, `ainm-openapi`, `ainm-mcp`) will follow
+the same shape.
+
 ## Status
 
 Working draft, 0.1, dated 2026-05-04. The pattern is shaped by
@@ -306,6 +357,7 @@ referencing the README's content at a specific commit.
 |----------------------|---------------------------------------|---------------------------------------------------------------------|
 | `proofs/v0.1.ots`    | initial draft (commit `decdaa16`)     | `7987183da5d87f92f2ab10173db4e799cfecc9f791d1bb868fc20530e5228580`  |
 | `proofs/v0.1.1.ots`  | drill-down resolver contract added    | self — see `ots info proofs/v0.1.1.ots`                              |
+| `proofs/v0.1.2.ots`  | reference impl `ainm-r-packages`      | self — see `ots info proofs/v0.1.2.ots`                              |
 
 To verify a proof, retrieve the README at the relevant commit
 (`git show <commit>:README.md`) and run `ots verify` against the
